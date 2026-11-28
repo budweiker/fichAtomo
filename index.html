@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Fichas de mercado y entorno · Venture One</title>
+
+  <!-- PASO 2: React, ReactDOM y Babel desde un CDN (sin instalar nada) -->
+  <script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+  <script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.24.7/babel.min.js"></script>
+
+  <!-- PASO 1: los datos (window.FICHAS) generados por generar_datos.py -->
+  <script src="datos.js"></script>
+  <!-- PASO 11: capas geográficas (estaciones y equipamientos) + informe de calidad -->
+  <script src="datos_geo.js"></script>
+
+  <!-- Leaflet: la librería de mapas -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+
+  <!-- Bootstrap: solo el sistema de cuadrícula (row, col-*). No trae botones ni tablas que choquen con tus estilos -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/css/bootstrap-grid.min.css" />
+
+  <style>
+    :root {
+      --fondo: #f6f7f9;
+      --panel: #ffffff;
+      --texto: #1c2430;
+      --suave: #5d6b7c;
+      --borde: #dde2e8;
+      --acento: #1f6feb;
+      --barra: #9db8e8;
+      --barra-fuerte: #1f6feb;
+      --alta: #1a7f4b;
+      --media: #9a6700;
+      --baja: #c0392b;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fondo: #12161c;
+        --panel: #1a2029;
+        --texto: #e6ebf1;
+        --suave: #93a1b3;
+        --borde: #2a3340;
+        --acento: #5b9bff;
+        --barra: #34507f;
+        --barra-fuerte: #5b9bff;
+        --alta: #4cc38a;
+        --media: #e3b341;
+        --baja: #ff7b72;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: var(--fondo); color: var(--texto);
+      font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    .pagina { max-width: 1320px; margin: 0 auto; padding: 24px 16px 48px; }
+    h1 { font-size: 22px; margin: 0 0 4px; }
+    h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--suave); margin: 0 0 12px; }
+    .sub { color: var(--suave); margin: 0 0 20px; }
+
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 20px; }
+    .kpi, .panel { background: var(--panel); border: 1px solid var(--borde); border-radius: 10px; padding: 14px 16px; }
+    .kpi b { display: block; font-size: 24px; font-variant-numeric: tabular-nums; }
+    .kpi span { color: var(--suave); font-size: 13px; }
+
+    .filtros { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+    .filtros button {
+      border: 1px solid var(--borde); background: var(--panel); color: var(--texto);
+      padding: 6px 12px; border-radius: 999px; cursor: pointer; font: inherit;
+    }
+    .filtros button[aria-pressed="true"] { background: var(--acento); border-color: var(--acento); color: #fff; }
+
+    .layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+    .layout > * { min-width: 0; }
+    .panel { overflow-x: auto; }
+    td:first-child { white-space: nowrap; }
+    .dato > div { min-width: 0; }
+    .dato b { overflow-wrap: anywhere; }
+    .dato b .nw { white-space: nowrap; color: inherit; font-size: inherit; }
+    @media (min-width: 900px) {
+      .layout { grid-template-columns: 410px minmax(0, 1fr); align-items: start; }
+      .layout > :first-child { position: sticky; top: 12px; }   /* la lista de inmuebles te acompaña al bajar */
+    }
+
+    table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+    th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--borde); }
+    th { color: var(--suave); font-weight: 600; font-size: 12px; }
+    td.num, th.num { text-align: right; }
+    tr.fila { cursor: pointer; }
+    tr.fila td { white-space: nowrap; padding-left: 8px; padding-right: 8px; }
+    tr.fila:hover { background: color-mix(in srgb, var(--acento) 8%, transparent); }
+    tr.fila[aria-selected="true"] { background: color-mix(in srgb, var(--acento) 16%, transparent); }
+
+    .badge { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; border: 1px solid currentColor; }
+    .badge.alta { color: var(--alta); } .badge.media { color: var(--media); } .badge.baja { color: var(--baja); }
+
+    .detalle .row > [class*="col-"] > .panel { height: 100%; }   /* las dos cards de una fila quedan de la misma altura */
+    .cabecera { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: baseline; }
+    .cabecera h1 { margin: 0; }
+    .dato { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+    .dato div b { display: block; font-variant-numeric: tabular-nums; font-size: 17px; }
+    .dato div span { color: var(--suave); font-size: 12px; }
+
+    .barra-fila { display: grid; grid-template-columns: minmax(96px, 150px) 1fr 96px; gap: 10px; align-items: center; margin: 4px 0; font-size: 13px; font-variant-numeric: tabular-nums; }
+    .barra-etiqueta { line-height: 1.2; overflow-wrap: anywhere; }
+    .barra-pista { position: relative; height: 16px; background: color-mix(in srgb, var(--borde) 55%, transparent); border-radius: 4px; }
+    .barra-relleno { height: 100%; background: var(--barra); border-radius: 4px; }
+    .barra-fila.cercano .barra-relleno { background: var(--barra-fuerte); }
+    .mediana { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--texto); }
+    .leyenda { font-size: 12px; color: var(--suave); margin-top: 8px; }
+    .nota { color: var(--suave); font-size: 13px; }
+    .mapa { height: 380px; border-radius: 8px; border: 1px solid var(--borde); z-index: 0; }
+    .leyenda-mapa { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; font-size: 12px; color: var(--suave); }
+    .punto { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+    .ok { color: var(--alta); font-weight: 600; }
+    .mal { color: var(--baja); font-weight: 600; }
+    details.panel summary { cursor: pointer; font-weight: 600; }
+    .tags span { display: inline-block; margin: 2px 4px 2px 0; padding: 1px 8px; border-radius: 6px; background: color-mix(in srgb, var(--borde) 60%, transparent); font-size: 12px; }
+  </style>
+</head>
+
+<body>
+  <div id="root"></div>
+
+  <!-- PASO 3 en adelante: todo el código React va en este bloque -->
+  <script type="text/babel">
+    const { useState, useMemo } = React;
+
+    // ---------- Utilidades ----------
+    const cop = (n) => (n == null ? "—" : "$" + Math.round(n).toLocaleString("es-CO"));
+    const pct = (n) => (n == null ? "—" : (n * 100).toFixed(1) + "%");
+    const quitarGuion = (t) => (t ?? "").replaceAll("_", " ");
+
+    // ---------- PASO 4: componentes pequeños ----------
+    function Kpi({ valor, titulo }) {
+      return (
+        <div className="kpi">
+          <b>{valor}</b>
+          <span>{titulo}</span>
+        </div>
+      );
+    }
+
+    function Confianza({ nivel }) {
+      return <span className={"badge " + nivel}>{nivel}</span>;
+    }
+
+    // ---------- PASO 5: resumen general (KPIs) ----------
+    function Resumen({ fichas }) {
+      const medianas = fichas.map((f) => f.mercado.precio_m2.mediana).sort((a, b) => a - b);
+      const mitad = Math.floor(medianas.length / 2);
+      const medianaGlobal = medianas.length % 2 ? medianas[mitad] : (medianas[mitad - 1] + medianas[mitad]) / 2;
+      const aproximados = fichas.filter((f) => f.entorno.aproximado).length;
+      const pendientes = fichas.filter((f) => f.norma.estado === "pendiente_capa").length;
+
+      return (
+        <div className="kpis">
+          <Kpi valor={fichas.length} titulo="inmuebles analizados" />
+          <Kpi valor={cop(medianaGlobal)} titulo="mediana de las medianas por m²" />
+          <Kpi valor={aproximados} titulo="con entorno aproximado" />
+          <Kpi valor={pendientes} titulo="norma POT pendiente" />
+        </div>
+      );
+    }
+
+    // ---------- PASO 6: filtro con useState ----------
+    function Filtros({ zonas, zona, setZona }) {
+      return (
+        <div className="filtros" role="group" aria-label="Filtrar por zona">
+          {["todas", ...zonas].map((z) => (
+            <button key={z} aria-pressed={zona === z} onClick={() => setZona(z)}>
+              {quitarGuion(z)}
+            </button>
+          ))}
+        </div>
+      );
+    }
+
+    // ---------- PASO 7: tabla de inmuebles (lista) ----------
+    function TablaInmuebles({ fichas, seleccionado, onElegir }) {
+      return (
+        <div className="panel">
+          <h2>Inmuebles</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Estado</th>
+                <th className="num">Mediana/m²</th>
+                <th>Confianza</th>
+              </tr>
+            </thead>
+            <tbody>
+              {fichas.map((f) => (
+                <tr
+                  key={f.id_inmueble}
+                  className="fila"
+                  aria-selected={f.id_inmueble === seleccionado}
+                  onClick={() => onElegir(f.id_inmueble)}
+                >
+                  <td>{f.id_inmueble}</td>
+                  <td>{quitarGuion(f.inmueble.estado)}</td>
+                  <td className="num">{cop(f.mercado.precio_m2.mediana)}</td>
+                  <td><Confianza nivel={f.mercado.confianza.nivel} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      );
+    }
+
+    // ---------- PASO 8: gráfico de barras hecho a mano (sin librerías) ----------
+    function GraficoComparables({ comparables, mediana }) {
+      const maximo = Math.max(...comparables.map((c) => c.precio_m2), mediana);
+      return (
+        <div>
+          {comparables.map((c) => (
+            <div key={c.origen} className="barra-fila" title={c.origen}>
+              <span className="barra-etiqueta" title={c.fuente}>{quitarGuion(c.fuente)}</span>
+              <div className="barra-pista">
+                <div className="barra-relleno" style={{ width: (c.precio_m2 / maximo) * 100 + "%" }} />
+                <div className="mediana" style={{ left: (mediana / maximo) * 100 + "%" }} />
+              </div>
+              <span>{cop(c.precio_m2)}</span>
+            </div>
+          ))}
+          <p className="leyenda">La línea vertical es la mediana: {cop(mediana)} por m².</p>
+        </div>
+      );
+    }
+
+    // ---------- PASO 9: detalle de una ficha ----------
+    function Detalle({ ficha }) {
+      const { inmueble, mercado, entorno, norma, calidad_datos_zona: calidad } = ficha;
+      const p = mercado.precio_m2;
+      const e = entorno.estacion_mas_cercana;
+
+      return (
+        <div className="detalle">
+          <div className="row g-3">
+            <div className="col-12">
+              <div className="panel">
+                <div className="cabecera">
+                  <h1>{ficha.id_inmueble} · {inmueble.barrio}</h1>
+                  <Confianza nivel={mercado.confianza.nivel} />
+                </div>
+                <p className="sub">
+                  {inmueble.direccion || "Sin dirección"} · {inmueble.area_m2} m² · {quitarGuion(inmueble.estado)}
+                  {" "}(“{inmueble.estado_texto}”) · coordenadas por {inmueble.coordenadas.precision}
+                </p>
+                <p className="nota">{mercado.confianza.motivo}</p>
+              </div>
+            </div>
+
+            <div className="col-12">
+              <div className="panel">
+                <h2>Mercado · precio por m² de comparables en estado {quitarGuion(mercado.estado_referencia)}</h2>
+                <div className="dato">
+                  <div><b>{cop(p.mediana)}</b><span>mediana</span></div>
+                  <div><b><span className="nw">{cop(p.minimo)}</span> – <span className="nw">{cop(p.maximo)}</span></b><span>rango</span></div>
+                  <div><b>{p.n}</b><span>comparables</span></div>
+                  <div><b>{pct(p.coef_variacion)}</b><span>dispersión (CV)</span></div>
+                </div>
+                <div style={{ marginTop: 14 }}>
+                  <GraficoComparables comparables={mercado.comparables} mediana={p.mediana} />
+                </div>
+              </div>
+            </div>
+
+            {/* Dos columnas desde 1200 px de pantalla (xl); en pantallas menores, una sola */}
+            <div className="col-12 col-xl-6">
+              <div className="panel">
+                <h2>Contexto de la zona · mediana por estado</h2>
+                <table>
+                  <thead><tr><th>Estado</th><th className="num">n</th><th className="num">Mediana/m²</th></tr></thead>
+                  <tbody>
+                    {Object.entries(mercado.precio_m2_por_estado_en_zona).map(([estado, v]) => (
+                      <tr key={estado}>
+                        <td>{quitarGuion(estado)}</td>
+                        <td className="num">{v.n}</td>
+                        <td className="num">{cop(v.mediana)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div className="col-12 col-xl-6">
+              <div className="panel">
+                <h2>Entorno · radio de {entorno.radio_busqueda_m} m {entorno.aproximado && "(aproximado)"}</h2>
+                <div className="dato">
+                  <div>
+                    <b>{e ? e.nombre : "—"}</b>
+                    <span>{e ? `${e.sistema} a ${e.distancia_m} m` : "sin estación"}</span>
+                  </div>
+                  <div><b>{entorno.estaciones_en_radio}</b><span>estaciones en el radio</span></div>
+                  {Object.entries(entorno.equipamientos_en_radio).map(([cat, n]) => (
+                    <div key={cat}><b>{n}</b><span>{cat}</span></div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="col-12">
+              <div className="panel">
+                <h2>Mapa del entorno · radio de {entorno.radio_busqueda_m} m</h2>
+                <MapaEntorno ficha={ficha} />
+              </div>
+            </div>
+
+            <div className="col-12">
+              <Verificacion ficha={ficha} />
+            </div>
+
+            <div className="col-12 col-xl-6">
+              <div className="panel">
+                <h2>Norma urbanística</h2>
+                <p>
+                  <b>POT:</b> {norma.tratamiento_pot ?? quitarGuion(norma.estado)}
+                </p>
+                <p className="nota">{norma.motivo}</p>
+              </div>
+            </div>
+
+            <div className="col-12 col-xl-6">
+              <div className="panel">
+                <h2>Calidad de datos de la zona</h2>
+                <p>
+                  {calidad.anuncios_en_zona} anuncios · {calidad.duplicados_eliminados} duplicados ·{" "}
+                  {calidad.anuncios_validos} válidos · inválidos:{" "}
+                  {Object.entries(calidad.anuncios_invalidos).map(([k, v]) => `${quitarGuion(k)} ${v}`).join(", ") || "ninguno"}
+                </p>
+                <p className="tags">
+                  <span className="nota">Datos faltantes:</span>{" "}
+                  {ficha.datos_faltantes.map((d) => <span key={d}>{quitarGuion(d)}</span>)}
+                </p>
+              </div>
+            </div>
+
+            <div className="col-12">
+              <p className="nota">
+                Fuentes: {ficha.metadatos.fuentes.join(" · ")} · parámetros v{ficha.metadatos.version_parametros} ·
+                generada el {ficha.metadatos.fecha_generacion}
+              </p>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // ---------- PASO 11: geografía ----------
+    const COLORES = {
+      educacion: "#2a6fdb", salud: "#d6336c", parques: "#2f9e44",
+      abastecimiento: "#f08c00", seguridad: "#6741d9", cultura: "#0c8599",
+    };
+
+    // La misma fórmula que usa el notebook del reto (distancia en metros).
+    function haversine(lat1, lon1, lat2, lon2) {
+      const r = (g) => (g * Math.PI) / 180;
+      const dp = r(lat2 - lat1), dl = r(lon2 - lon1);
+      const a = Math.sin(dp / 2) ** 2 + Math.cos(r(lat1)) * Math.cos(r(lat2)) * Math.sin(dl / 2) ** 2;
+      return 2 * 6371008.8 * Math.asin(Math.sqrt(a));
+    }
+
+    // Recalcula el entorno desde las capas crudas, igual que lo hizo el equipo.
+    function calcularEntorno(ficha) {
+      const { lat, lon } = ficha.inmueble.coordenadas;
+      const radio = ficha.entorno.radio_busqueda_m;
+      const cerca = window.EQUIPAMIENTOS
+        .map(([la, lo, categoria, nombre]) => ({ la, lo, categoria, nombre, d: haversine(lat, lon, la, lo) }))
+        .filter((e) => e.d <= radio);
+      const conteo = {};
+      cerca.forEach((e) => (conteo[e.categoria] = (conteo[e.categoria] || 0) + 1));
+      // Metroplús casi no está mapeado en OSM: el reto lo deja fuera del cálculo.
+      const estaciones = window.TRANSPORTE
+        .filter((t) => t[2] !== "metroplus")
+        .map(([la, lo, sistema, nombre]) => ({ la, lo, sistema, nombre, d: haversine(lat, lon, la, lo) }))
+        .sort((a, b) => a.d - b.d);
+      return { cerca, conteo, estaciones, radio, lat, lon };
+    }
+
+    function MapaEntorno({ ficha }) {
+      const contenedor = React.useRef(null);   // el <div> donde Leaflet dibuja
+      const mapa = React.useRef(null);         // la instancia del mapa (se crea una sola vez)
+      const capa = React.useRef(null);         // un grupo de marcadores que borramos y redibujamos
+
+      // Se ejecuta cuando cambia el inmueble elegido.
+      React.useEffect(() => {
+        if (!window.L) return;
+        if (!mapa.current) {
+          mapa.current = L.map(contenedor.current);
+          L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+            maxZoom: 19, attribution: "© colaboradores de OpenStreetMap",
+          }).addTo(mapa.current);
+          capa.current = L.layerGroup().addTo(mapa.current);
+        }
+        capa.current.clearLayers();
+        const { cerca, estaciones, radio, lat, lon } = calcularEntorno(ficha);
+
+        const circulo = L.circle([lat, lon], { radius: radio, color: "#1f6feb", weight: 1.5, fillOpacity: 0.05 });
+        capa.current.addLayer(circulo);
+        cerca.forEach((e) =>
+          capa.current.addLayer(
+            L.circleMarker([e.la, e.lo], { radius: 4, color: "#fff", weight: 1, fillColor: COLORES[e.categoria], fillOpacity: 0.95 })
+              .bindTooltip(`${e.nombre || "(sin nombre)"} · ${e.categoria} · ${Math.round(e.d)} m`)
+          )
+        );
+        estaciones.slice(0, 3).forEach((s, i) =>
+          capa.current.addLayer(
+            L.circleMarker([s.la, s.lo], { radius: 7, color: "#111", weight: 2, fillColor: i === 0 ? "#ffd43b" : "#fff", fillOpacity: 1 })
+              .bindTooltip(`${s.nombre} (${s.sistema}) · ${Math.round(s.d)} m`)
+          )
+        );
+        capa.current.addLayer(
+          L.polyline([[lat, lon], [estaciones[0].la, estaciones[0].lo]], { color: "#111", weight: 1.5, dashArray: "4 4" })
+        );
+        capa.current.addLayer(
+          L.marker([lat, lon]).bindTooltip(`${ficha.id_inmueble} · coordenadas por ${ficha.inmueble.coordenadas.precision}`)
+        );
+        // Encuadra el círculo del radio y la estación más cercana.
+        // (toBounds: caja de lado 2·radio centrada en el inmueble; no depende de que el mapa ya tenga vista)
+        const caja = L.latLng(lat, lon).toBounds(radio * 2).extend([estaciones[0].la, estaciones[0].lo]);
+        mapa.current.fitBounds(caja, { padding: [20, 20] });
+      }, [ficha.id_inmueble]);
+
+      if (!window.L) return <p className="nota">No se pudo cargar Leaflet (¿sin internet?). El mapa no se muestra.</p>;
+      return (
+        <div>
+          <div ref={contenedor} className="mapa" />
+          <div className="leyenda-mapa">
+            {Object.entries(COLORES).map(([c, color]) => (
+              <span key={c}><i className="punto" style={{ background: color }} />{c}</span>
+            ))}
+            <span><i className="punto" style={{ background: "#ffd43b", border: "2px solid #111" }} />estación más cercana</span>
+          </div>
+        </div>
+      );
+    }
+
+    // Compara lo que dice la ficha con lo que sale de recalcular desde las capas.
+    function Verificacion({ ficha }) {
+      const { conteo, estaciones, radio } = calcularEntorno(ficha);
+      const filas = Object.entries(ficha.entorno.equipamientos_en_radio).map(([cat, enFicha]) => ({
+        concepto: cat, ficha: enFicha, capas: conteo[cat] || 0,
+      }));
+      filas.push({ concepto: "estaciones en el radio", ficha: ficha.entorno.estaciones_en_radio, capas: estaciones.filter((s) => s.d <= radio).length });
+      filas.push({ concepto: "distancia a la estación más cercana (m)", ficha: ficha.entorno.estacion_mas_cercana?.distancia_m, capas: Math.round(estaciones[0].d) });
+      const todoOk = filas.every((f) => f.ficha === f.capas);
+
+      return (
+        <details className="panel">
+          <summary>
+            Verificación contra las capas: {todoOk ? <span className="ok">todo coincide ✓</span> : <span className="mal">hay diferencias ✗</span>}
+          </summary>
+          <table style={{ marginTop: 10 }}>
+            <thead><tr><th>Concepto</th><th className="num">Ficha</th><th className="num">Recalculado</th><th></th></tr></thead>
+            <tbody>
+              {filas.map((f) => (
+                <tr key={f.concepto}>
+                  <td>{f.concepto}</td>
+                  <td className="num">{f.ficha}</td>
+                  <td className="num">{f.capas}</td>
+                  <td className={f.ficha === f.capas ? "ok" : "mal"}>{f.ficha === f.capas ? "✓" : "✗"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </details>
+      );
+    }
+
+    function CalidadCapas() {
+      const [transporte, equip] = window.CALIDAD_GEO;
+      const pct = (a, b) => ((a / b) * 100).toFixed(0) + "%";
+      return (
+        <div className="panel" style={{ marginTop: 16 }}>
+          <h2>Calidad de las capas geográficas · OSM {window.FECHA_OSM.slice(0, 10)}</h2>
+          <table>
+            <thead><tr><th>Revisión</th><th className="num">Transporte</th><th className="num">Equipamientos</th></tr></thead>
+            <tbody>
+              <tr><td>Puntos</td><td className="num">{transporte.total}</td><td className="num">{equip.total}</td></tr>
+              <tr><td>Sin nombre</td><td className="num">{transporte.sin_nombre}</td>
+                  <td className="num">{equip.sin_nombre} ({pct(equip.sin_nombre, equip.total)})</td></tr>
+              <tr><td>osm_id repetidos</td><td className="num">{transporte.osm_id_repetidos}</td><td className="num">{equip.osm_id_repetidos}</td></tr>
+              <tr><td>Coordenadas repetidas</td><td className="num">{transporte.coordenadas_repetidas}</td><td className="num">{equip.coordenadas_repetidas}</td></tr>
+              <tr><td>Mismo nombre y categoría a menos de 30 m</td><td className="num">{transporte.pares_duplicados_30m}</td><td className="num">{equip.pares_duplicados_30m}</td></tr>
+              <tr><td>Fuera del recuadro (bbox) declarado</td><td className="num">{transporte.fuera_del_bbox}</td><td className="num">{equip.fuera_del_bbox}</td></tr>
+            </tbody>
+          </table>
+          <p className="nota" style={{ marginTop: 10 }}>
+            Por categoría (equipamientos): {Object.entries(equip.por_grupo).map(([c, n]) =>
+              `${c} ${n}` + (equip.sin_nombre_por_grupo[c] ? ` (${equip.sin_nombre_por_grupo[c]} sin nombre)` : "")).join(" · ")}.
+          </p>
+          <p className="nota">
+            Lectura: las capas están estructuralmente limpias (sin ids repetidos, geometrías de tipo punto). Los vacíos de nombre
+            son casi todos parques sin nombre en OSM, normal en un mapa de voluntarios. Para el conteo del entorno no importa el nombre,
+            pero sí los duplicados cercanos, que podrían contar dos veces un mismo lugar.
+          </p>
+        </div>
+      );
+    }
+
+    // ---------- PASO 10: la App une todo y guarda el estado ----------
+    function App() {
+      const [zona, setZona] = useState("todas");
+      const [idElegido, setIdElegido] = useState(window.FICHAS[0].id_inmueble);
+
+      const zonas = useMemo(() => [...new Set(window.FICHAS.map((f) => f.inmueble.zona))], []);
+      const visibles = window.FICHAS.filter((f) => zona === "todas" || f.inmueble.zona === zona);
+
+      // Si el inmueble elegido quedó fuera del filtro, mostramos el primero visible.
+      const ficha = visibles.find((f) => f.id_inmueble === idElegido) ?? visibles[0];
+
+      return (
+        <div className="pagina">
+          <h1>Ficha de mercado y entorno · Venture One</h1>
+          <p className="sub">Resultados del MVP: {window.FICHAS.length} inmuebles de prueba.</p>
+
+          <Resumen fichas={visibles} />
+          <Filtros zonas={zonas} zona={zona} setZona={setZona} />
+
+          <div className="layout">
+            <TablaInmuebles fichas={visibles} seleccionado={ficha.id_inmueble} onElegir={setIdElegido} />
+            <Detalle ficha={ficha} />
+          </div>
+          <CalidadCapas />
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+  </script>
+</body>
+</html>
