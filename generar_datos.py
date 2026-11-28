@@ -6,6 +6,9 @@ Uso (desde la carpeta visor/):
 - Con la carpeta mvp/ genera datos.js (las fichas).
 - Si además das la carpeta con transporte.geojson y equipamientos.geojson,
   genera datos_geo.js (puntos compactos + un informe de calidad de cada capa).
+- En esa misma carpeta, si existe pot_tratamientos.geojson (ver descargar_pot.py),
+  genera datos_pot.js con los polígonos del POT cercanos a los inmuebles.
+  Si no existe, deja datos_pot.js con window.POT = null y la norma sigue "pendiente".
 """
 import json
 import math
@@ -24,6 +27,68 @@ def fichas(carpeta):
         encoding="utf-8",
     )
     print(f"{len(lista)} fichas -> datos.js")
+    return lista
+
+
+# Campo con el tratamiento: debe coincidir con norma.campo_tratamiento de config/parametros.yaml
+CAMPO_TRATAMIENTO = "tratamiento"
+# Atributos de la capa que el visor muestra (los que no existan en la capa se omiten)
+CAMPOS_POT = [CAMPO_TRATAMIENTO, "tipo", "codigo_tramiento", "categoria_tratamiento",
+              "clase_suelo", "zona", "alturanormativa", "indiceconstruccmax", "densidadmax"]
+
+
+def _redondear(coords, n=6):
+    if isinstance(coords[0], (int, float)):
+        return [round(coords[0], n), round(coords[1], n)]
+    return [_redondear(c, n) for c in coords]
+
+
+def _puntos(coords):
+    if isinstance(coords[0], (int, float)):
+        yield coords
+    else:
+        for c in coords:
+            yield from _puntos(c)
+
+
+def pot(carpeta, lista_fichas):
+    """datos_pot.js: polígonos del POT que quedan cerca de algún inmueble (el archivo completo pesa mucho)."""
+    ruta = carpeta / "pot_tratamientos.geojson"
+    if not ruta.exists():
+        Path("datos_pot.js").write_text(
+            "// Generado por generar_datos.py. No editar a mano.\n"
+            "// Falta data/geo/pot_tratamientos.geojson: la norma POT sigue pendiente.\n"
+            "window.POT = null;\n", encoding="utf-8")
+        print(f"Sin {ruta.name}: datos_pot.js queda con window.POT = null (norma pendiente)")
+        return
+    capa = json.loads(ruta.read_text(encoding="utf-8"))
+    lats = [f["inmueble"]["coordenadas"]["lat"] for f in lista_fichas]
+    lons = [f["inmueble"]["coordenadas"]["lon"] for f in lista_fichas]
+    margen = 0.02   # ~2 km alrededor de los inmuebles
+    caja = (min(lons) - margen, min(lats) - margen, max(lons) + margen, max(lats) + margen)
+
+    cercanos, ignorados = [], 0
+    for f in capa["features"]:
+        g = f.get("geometry")
+        if not g or g.get("type") not in ("Polygon", "MultiPolygon"):
+            ignorados += 1
+            continue
+        xs, ys = zip(*[(p[0], p[1]) for p in _puntos(g["coordinates"])])
+        if max(xs) < caja[0] or min(xs) > caja[2] or max(ys) < caja[1] or min(ys) > caja[3]:
+            continue
+        cercanos.append({
+            "p": {k: f["properties"].get(k) for k in CAMPOS_POT if k in f["properties"]},
+            "g": {"type": g["type"], "coordinates": _redondear(g["coordinates"])},
+        })
+    meta = capa.get("metadata", {})
+    datos = {"campo": CAMPO_TRATAMIENTO, "fuente": meta.get("fuente"),
+             "descargada": meta.get("fecha_descarga"), "features": cercanos}
+    Path("datos_pot.js").write_text(
+        "// Generado por generar_datos.py. No editar a mano.\n"
+        "window.POT = " + json.dumps(datos, ensure_ascii=False, separators=(",", ":")) + ";\n",
+        encoding="utf-8")
+    print(f"{len(cercanos)} de {len(capa['features'])} polígonos del POT -> datos_pot.js"
+          + (f" ({ignorados} ignorados por no ser polígonos)" if ignorados else ""))
 
 
 def metros(lat1, lon1, lat2, lon2):
@@ -103,6 +168,7 @@ def capas(carpeta):
 
 if len(sys.argv) < 2:
     sys.exit(__doc__)
-fichas(Path(sys.argv[1]))
+lista_fichas = fichas(Path(sys.argv[1]))
 if len(sys.argv) > 2:
     capas(Path(sys.argv[2]))
+    pot(Path(sys.argv[2]), lista_fichas)

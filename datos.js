@@ -159,8 +159,8 @@ window.FICHAS = [
   },
   "norma": {
    "tratamiento_pot": null,
-   "estado": "pendiente_capa",
-   "motivo": "Falta el archivo data/geo/pot_tratamientos.geojson"
+   "estado": "encontrado",
+   "motivo": "Polígono del POT que contiene el punto (campo 'TRATAMIENTO')"
   },
   "datos_faltantes": [
    "fecha_publicacion_comparables",
@@ -168,11 +168,12 @@ window.FICHAS = [
   ],
   "metadatos": {
    "version_parametros": "1.0",
-   "fecha_generacion": "2026-11-21",
+   "fecha_generacion": "2026-11-28",
    "fecha_capas_osm": "2026-11-13T23:03:06Z",
    "fuentes": [
     "data/anuncios_muestra.csv",
-    "OpenStreetMap (ODbL)"
+    "OpenStreetMap (ODbL)",
+    "data/geo/pot_tratamientos.geojson"
    ]
   }
  },
@@ -359,8 +360,8 @@ window.FICHAS = [
   },
   "norma": {
    "tratamiento_pot": null,
-   "estado": "pendiente_capa",
-   "motivo": "Falta el archivo data/geo/pot_tratamientos.geojson"
+   "estado": "encontrado",
+   "motivo": "Polígono del POT que contiene el punto (campo 'TRATAMIENTO')"
   },
   "datos_faltantes": [
    "fecha_publicacion_comparables",
@@ -368,11 +369,12 @@ window.FICHAS = [
   ],
   "metadatos": {
    "version_parametros": "1.0",
-   "fecha_generacion": "2026-11-21",
+   "fecha_generacion": "2026-11-28",
    "fecha_capas_osm": "2026-11-13T23:03:06Z",
    "fuentes": [
     "data/anuncios_muestra.csv",
-    "OpenStreetMap (ODbL)"
+    "OpenStreetMap (ODbL)",
+    "data/geo/pot_tratamientos.geojson"
    ]
   }
  },
@@ -535,8 +537,8 @@ window.FICHAS = [
   },
   "norma": {
    "tratamiento_pot": null,
-   "estado": "pendiente_capa",
-   "motivo": "Falta el archivo data/geo/pot_tratamientos.geojson"
+   "estado": "encontrado",
+   "motivo": "Polígono del POT que contiene el punto (campo 'TRATAMIENTO')"
   },
   "datos_faltantes": [
    "fecha_publicacion_comparables",
@@ -544,11 +546,12 @@ window.FICHAS = [
   ],
   "metadatos": {
    "version_parametros": "1.0",
-   "fecha_generacion": "2026-11-21",
+   "fecha_generacion": "2026-11-28",
    "fecha_capas_osm": "2026-11-13T23:03:06Z",
    "fuentes": [
     "data/anuncios_muestra.csv",
-    "OpenStreetMap (ODbL)"
+    "OpenStreetMap (ODbL)",
+    "data/geo/pot_tratamientos.geojson"
    ]
   }
  },
@@ -703,8 +706,8 @@ window.FICHAS = [
   },
   "norma": {
    "tratamiento_pot": null,
-   "estado": "pendiente_capa",
-   "motivo": "Falta el archivo data/geo/pot_tratamientos.geojson"
+   "estado": "encontrado",
+   "motivo": "Polígono del POT que contiene el punto (campo 'TRATAMIENTO')"
   },
   "datos_faltantes": [
    "fecha_publicacion_comparables",
@@ -712,11 +715,12 @@ window.FICHAS = [
   ],
   "metadatos": {
    "version_parametros": "1.0",
-   "fecha_generacion": "2026-11-21",
+   "fecha_generacion": "2026-11-28",
    "fecha_capas_osm": "2026-11-13T23:03:06Z",
    "fuentes": [
     "data/anuncios_muestra.csv",
-    "OpenStreetMap (ODbL)"
+    "OpenStreetMap (ODbL)",
+    "data/geo/pot_tratamientos.geojson"
    ]
   }
  },
@@ -887,8 +891,8 @@ window.FICHAS = [
   },
   "norma": {
    "tratamiento_pot": null,
-   "estado": "pendiente_capa",
-   "motivo": "Falta el archivo data/geo/pot_tratamientos.geojson"
+   "estado": "encontrado",
+   "motivo": "Polígono del POT que contiene el punto (campo 'TRATAMIENTO')"
   },
   "datos_faltantes": [
    "direccion",
@@ -898,11 +902,12 @@ window.FICHAS = [
   ],
   "metadatos": {
    "version_parametros": "1.0",
-   "fecha_generacion": "2026-11-21",
+   "fecha_generacion": "2026-11-28",
    "fecha_capas_osm": "2026-11-13T23:03:06Z",
    "fuentes": [
     "data/anuncios_muestra.csv",
-    "OpenStreetMap (ODbL)"
+    "OpenStreetMap (ODbL)",
+    "data/geo/pot_tratamientos.geojson"
    ]
   }
  },
@@ -1030,8 +1035,8 @@ window.FICHAS = [
   },
   "norma": {
    "tratamiento_pot": null,
-   "estado": "pendiente_capa",
-   "motivo": "Falta el archivo data/geo/pot_tratamientos.geojson"
+   "estado": "encontrado",
+   "motivo": "Polígono del POT que contiene el punto (campo 'TRATAMIENTO')"
   },
   "datos_faltantes": [
    "direccion",
@@ -1041,11 +1046,12 @@ window.FICHAS = [
   ],
   "metadatos": {
    "version_parametros": "1.0",
-   "fecha_generacion": "2026-11-21",
+   "fecha_generacion": "2026-11-28",
    "fecha_capas_osm": "2026-11-13T23:03:06Z",
    "fuentes": [
     "data/anuncios_muestra.csv",
-    "OpenStreetMap (ODbL)"
+    "OpenStreetMap (ODbL)",
+    "data/geo/pot_tratamientos.geojson"
    ]
   }
  },
@@ -1165,8 +1171,8 @@ window.FICHAS = [
   },
   "norma": {
    "tratamiento_pot": null,
-   "estado": "pendiente_capa",
-   "motivo": "Falta el archivo data/geo/pot_tratamientos.geojson"
+   "estado": "encontrado",
+   "motivo": "Polígono del POT que contiene el punto (campo 'TRATAMIENTO')"
   },
   "datos_faltantes": [
    "direccion",
@@ -1176,11 +1182,12 @@ window.FICHAS = [
   ],
   "metadatos": {
    "version_parametros": "1.0",
-   "fecha_generacion": "2026-11-21",
+   "fecha_generacion": "2026-11-28",
    "fecha_capas_osm": "2026-11-13T23:03:06Z",
    "fuentes": [
     "data/anuncios_muestra.csv",
-    "OpenStreetMap (ODbL)"
+    "OpenStreetMap (ODbL)",
+    "data/geo/pot_tratamientos.geojson"
    ]
   }
  },
@@ -1308,8 +1315,8 @@ window.FICHAS = [
   },
   "norma": {
    "tratamiento_pot": null,
-   "estado": "pendiente_capa",
-   "motivo": "Falta el archivo data/geo/pot_tratamientos.geojson"
+   "estado": "encontrado",
+   "motivo": "Polígono del POT que contiene el punto (campo 'TRATAMIENTO')"
   },
   "datos_faltantes": [
    "direccion",
@@ -1319,11 +1326,12 @@ window.FICHAS = [
   ],
   "metadatos": {
    "version_parametros": "1.0",
-   "fecha_generacion": "2026-11-21",
+   "fecha_generacion": "2026-11-28",
    "fecha_capas_osm": "2026-11-13T23:03:06Z",
    "fuentes": [
     "data/anuncios_muestra.csv",
-    "OpenStreetMap (ODbL)"
+    "OpenStreetMap (ODbL)",
+    "data/geo/pot_tratamientos.geojson"
    ]
   }
  },
@@ -1486,11 +1494,12 @@ window.FICHAS = [
   ],
   "metadatos": {
    "version_parametros": "1.0",
-   "fecha_generacion": "2026-11-21",
+   "fecha_generacion": "2026-11-28",
    "fecha_capas_osm": "2026-11-13T23:03:06Z",
    "fuentes": [
     "data/anuncios_muestra.csv",
-    "OpenStreetMap (ODbL)"
+    "OpenStreetMap (ODbL)",
+    "data/geo/pot_tratamientos.geojson"
    ]
   }
  },
@@ -1605,11 +1614,12 @@ window.FICHAS = [
   ],
   "metadatos": {
    "version_parametros": "1.0",
-   "fecha_generacion": "2026-11-21",
+   "fecha_generacion": "2026-11-28",
    "fecha_capas_osm": "2026-11-13T23:03:06Z",
    "fuentes": [
     "data/anuncios_muestra.csv",
-    "OpenStreetMap (ODbL)"
+    "OpenStreetMap (ODbL)",
+    "data/geo/pot_tratamientos.geojson"
    ]
   }
  },
@@ -1724,11 +1734,12 @@ window.FICHAS = [
   ],
   "metadatos": {
    "version_parametros": "1.0",
-   "fecha_generacion": "2026-11-21",
+   "fecha_generacion": "2026-11-28",
    "fecha_capas_osm": "2026-11-13T23:03:06Z",
    "fuentes": [
     "data/anuncios_muestra.csv",
-    "OpenStreetMap (ODbL)"
+    "OpenStreetMap (ODbL)",
+    "data/geo/pot_tratamientos.geojson"
    ]
   }
  }

@@ -14,6 +14,8 @@
   <script src="datos.js"></script>
   <!-- PASO 11: capas geográficas (estaciones y equipamientos) + informe de calidad -->
   <script src="datos_geo.js"></script>
+  <!-- Polígonos del POT (window.POT). Si todavía no descargas la capa, queda en null -->
+  <script src="datos_pot.js"></script>
 
   <!-- Leaflet: la librería de mapas -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css" />
@@ -115,6 +117,9 @@
     .mapa { height: 380px; border-radius: 8px; border: 1px solid var(--borde); z-index: 0; }
     .leyenda-mapa { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; font-size: 12px; color: var(--suave); }
     .punto { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+    .norma-lista { display: grid; grid-template-columns: max-content 1fr; gap: 2px 14px; margin: 8px 0 0; font-size: 14px; }
+    .norma-lista dt { color: var(--suave); }
+    .norma-lista dd { margin: 0; font-weight: 600; }
     .ok { color: var(--alta); font-weight: 600; }
     .mal { color: var(--baja); font-weight: 600; }
     details.panel summary { cursor: pointer; font-weight: 600; }
@@ -250,7 +255,7 @@
                 </div>
                 <p className="sub">
                   {inmueble.direccion || "Sin dirección"} · {inmueble.area_m2} m² · {quitarGuion(inmueble.estado)}
-                  {" "}(“{inmueble.estado_texto}”) · coordenadas por {inmueble.coordenadas.precision}
+                  {" "}· coordenadas por {inmueble.coordenadas.precision}
                 </p>
                 <p className="nota">{mercado.confianza.motivo}</p>
               </div>
@@ -318,13 +323,7 @@
             </div>
 
             <div className="col-12 col-xl-6">
-              <div className="panel">
-                <h2>Norma urbanística</h2>
-                <p>
-                  <b>POT:</b> {norma.tratamiento_pot ?? quitarGuion(norma.estado)}
-                </p>
-                <p className="nota">{norma.motivo}</p>
-              </div>
+              <NormaPOT ficha={ficha} />
             </div>
 
             <div className="col-12 col-xl-6">
@@ -501,6 +500,80 @@
             son casi todos parques sin nombre en OSM, normal en un mapa de voluntarios. Para el conteo del entorno no importa el nombre,
             pero sí los duplicados cercanos, que podrían contar dos veces un mismo lugar.
           </p>
+        </div>
+      );
+    }
+
+    // ---------- PASO 13: norma POT. ¿En qué polígono de tratamiento cae cada inmueble? ----------
+    // Trazado de rayo: se traza una línea desde el punto hacia un lado y se cuentan los cruces con el borde.
+    // Si los cruces son impares, el punto está adentro. Los anillos que siguen al primero son huecos.
+    function dentroDeAnillo(lon, lat, anillo) {
+      let dentro = false;
+      for (let i = 0, j = anillo.length - 1; i < anillo.length; j = i++) {
+        const [xi, yi] = anillo[i], [xj, yj] = anillo[j];
+        if ((yi > lat) !== (yj > lat) && lon < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) dentro = !dentro;
+      }
+      return dentro;
+    }
+    function dentroDePoligono(lon, lat, anillos) {
+      return dentroDeAnillo(lon, lat, anillos[0]) && !anillos.slice(1).some((h) => dentroDeAnillo(lon, lat, h));
+    }
+    function dentroDeGeometria(lon, lat, g) {
+      if (g.type === "Polygon") return dentroDePoligono(lon, lat, g.coordinates);
+      if (g.type === "MultiPolygon") return g.coordinates.some((pol) => dentroDePoligono(lon, lat, pol));
+      return false;
+    }
+
+    // Mismos cuatro estados de norma que usa la ficha.
+    function normaRecalculada(ficha) {
+      const { municipio, coordenadas } = ficha.inmueble;
+      if (municipio !== "medellin") return { estado: "no_disponible" };   // la capa cubre solo Medellín
+      if (!window.POT) return { estado: "pendiente_capa" };
+      const aciertos = window.POT.features.filter((f) => dentroDeGeometria(coordenadas.lon, coordenadas.lat, f.g));
+      if (!aciertos.length) return { estado: "fuera_de_capa" };
+      return { estado: "encontrado", props: aciertos[0].p, coincidencias: aciertos.length };
+    }
+
+    const ETIQUETAS_POT = {
+      tratamiento: "Tratamiento", tipo: "Tipo", categoria_tratamiento: "Categoría", clase_suelo: "Clase de suelo",
+      zona: "Zona", alturanormativa: "Altura normativa", indiceconstruccmax: "Índice de construcción máx.",
+      densidadmax: "Densidad máx.", codigo_tramiento: "Código",
+    };
+
+    function NormaPOT({ ficha }) {
+      const norma = ficha.norma;
+      const r = useMemo(() => normaRecalculada(ficha), [ficha]);
+      const campo = window.POT ? window.POT.campo : "tratamiento";
+      const enFicha = norma.tratamiento_pot;
+
+      return (
+        <div className="panel">
+          <h2>Norma urbanística</h2>
+          <p><b>POT (según la ficha):</b> {enFicha ?? quitarGuion(norma.estado)}</p>
+          <p className="nota">{norma.motivo}</p>
+
+          {r.estado === "encontrado" && (
+            <>
+              <h2 style={{ marginTop: 14 }}>Recalculado con la capa del POT</h2>
+              <dl className="norma-lista">
+                {Object.entries(r.props).filter(([, v]) => v != null && v !== "").map(([k, v]) => (
+                  <React.Fragment key={k}><dt>{ETIQUETAS_POT[k] || k}</dt><dd>{String(v)}</dd></React.Fragment>
+                ))}
+              </dl>
+              {enFicha == null
+                ? <p className="nota" style={{ marginTop: 8 }}>La ficha aún no trae este dato: regenera las fichas con la capa para que quede en el JSON.</p>
+                : enFicha === r.props[campo]
+                  ? <p className="ok" style={{ marginTop: 8 }}>Coincide con la ficha ✓</p>
+                  : <p className="mal" style={{ marginTop: 8 }}>Difiere de la ficha ✗</p>}
+              {r.coincidencias > 1 && <p className="nota">El punto cae en {r.coincidencias} polígonos; se muestra el primero.</p>}
+              {ficha.entorno.aproximado && (
+                <p className="nota">Ubicación aproximada (coordenadas de barrio): cerca de un borde, el tratamiento podría ser otro.</p>
+              )}
+            </>
+          )}
+          {r.estado === "fuera_de_capa" && (
+            <p className="nota">Con la capa cargada, el punto no cae en ningún polígono.</p>
+          )}
         </div>
       );
     }
